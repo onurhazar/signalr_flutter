@@ -69,6 +69,10 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
         connectionOptions: SignalrApi.ConnectionOptions,
         result: SignalrApi.Result<String>?
     ) {
+        // The start future can report an error after it has completed, and more
+        // than once; the Pigeon reply must still be sent exactly once.
+        val reply = ReplyOnce(result)
+
         connectionOptions.transport = SignalrApi.Transport.LONG_POLLING
         if (DEBUG_LOGS) {
             Log.d(
@@ -290,7 +294,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                     if (state == ConnectionState.Connected) {
                         postStatus(SignalrApi.ConnectionStatus.CONNECTED)
                     }
-                    result?.success(id ?: "")
+                    reply.success(id ?: "")
                 }
             }
 
@@ -301,7 +305,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                         SignalrApi.ConnectionStatus.CONNECTION_ERROR,
                         t.localizedMessage
                     )
-                    result?.error(t)
+                    reply.error(t)
                 }
             }
         } catch (ex: Exception) {
@@ -310,7 +314,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                 SignalrApi.ConnectionStatus.CONNECTION_ERROR,
                 ex.localizedMessage
             )
-            result?.error(ex)
+            reply.error(ex)
         }
     }
 
@@ -340,12 +344,13 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
         if (DEBUG_LOGS) {
             Log.d(TAG, "reconnect() called")
         }
+        val reply = ReplyOnce(result)
         try {
             if (!this::connection.isInitialized) {
                 if (DEBUG_LOGS) {
                     Log.d(TAG, "reconnect() - no existing connection, returning empty id")
                 }
-                result?.success("")
+                reply.success("")
                 return
             }
 
@@ -353,7 +358,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                 if (DEBUG_LOGS) {
                     Log.d(TAG, "reconnect() - already connected, id=${connection.connectionId}")
                 }
-                result?.success(connection.connectionId ?: "")
+                reply.success(connection.connectionId ?: "")
                 return
             }
 
@@ -366,7 +371,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                     Log.d(TAG, "reconnect() - start done, id=${connection.connectionId}")
                 }
                 Handler(Looper.getMainLooper()).post {
-                    result?.success(connection.connectionId ?: "")
+                    reply.success(connection.connectionId ?: "")
                 }
             }
             fut.onError { t ->
@@ -376,7 +381,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                         SignalrApi.ConnectionStatus.CONNECTION_ERROR,
                         t.localizedMessage
                     )
-                    result?.error(t)
+                    reply.error(t)
                 }
             }
         } catch (ex: Exception) {
@@ -385,7 +390,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                 SignalrApi.ConnectionStatus.CONNECTION_ERROR,
                 ex.localizedMessage
             )
-            result?.error(ex)
+            reply.error(ex)
         }
     }
 
@@ -461,6 +466,7 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
         if (DEBUG_LOGS) {
             Log.d(TAG, "invokeMethod() called. method=$methodName args=$arguments")
         }
+        val reply = ReplyOnce(result)
         try {
             val res: SignalRFuture<String> =
                 hub.invoke(String::class.java, methodName, *arguments.toTypedArray())
@@ -470,19 +476,19 @@ class SignalrFlutterPlugin : FlutterPlugin, SignalrApi.SignalRHostApi {
                     Log.d(TAG, "invokeMethod() done. method=$methodName result=$msg")
                 }
                 Handler(Looper.getMainLooper()).post {
-                    result?.success(msg ?: "")
+                    reply.success(msg ?: "")
                 }
             }
 
             res.onError { t ->
                 Log.e(TAG, "invokeMethod() error. method=$methodName msg=${t.message}", t)
                 Handler(Looper.getMainLooper()).post {
-                    result?.error(t)
+                    reply.error(t)
                 }
             }
         } catch (ex: Exception) {
             Log.e(TAG, "invokeMethod() - exception: ${ex.message}", ex)
-            result?.error(ex)
+            reply.error(ex)
         }
     }
 }
