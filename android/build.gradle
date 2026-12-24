@@ -38,4 +38,6 @@ dependencies {
     implementation 'com.google.code.gson:gson:2.8.9'
     implementation files('libraries/signalr-client-sdk.jar')
     implementation files('libraries/signalr-client-sdk-android.jar')
+
+    testImplementation 'junit:junit:4.13.2'
 }
